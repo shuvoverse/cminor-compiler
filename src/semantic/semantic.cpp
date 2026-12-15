@@ -14,6 +14,7 @@ void SemanticAnalyzer::enterScope() {
     scopes_.push_back({});
 }
 
+
 void SemanticAnalyzer::leaveScope() {
     if (!scopes_.empty()) {
         scopes_.pop_back();
@@ -153,11 +154,34 @@ void SemanticAnalyzer::analyzeStatement(const Stmt& statement) {
             --loopDepth_;
             break;
 
-        case StmtKind::For:
+	case StmtKind::For: {
             enterScope();
 
             if (statement.expression) {
-                analyzeExpression(*statement.expression);
+                const Expr& header = *statement.expression;
+
+                if (header.left) {
+                    if (header.left->kind == ExprKind::Assignment &&
+                        header.left->value != "=") {
+                        declareVariable(header.left->value);
+
+                        if (header.left->left) {
+                            analyzeExpression(*header.left->left);
+                        }
+                    } else {
+                        analyzeExpression(*header.left);
+                    }
+                }
+
+                if (header.right) {
+                    analyzeExpression(*header.right);
+                }
+
+                for (const auto& argument : header.arguments) {
+                    if (argument) {
+                        analyzeExpression(*argument);
+                    }
+                }
             }
 
             ++loopDepth_;
@@ -171,6 +195,7 @@ void SemanticAnalyzer::analyzeStatement(const Stmt& statement) {
             --loopDepth_;
             leaveScope();
             break;
+        }
 
         case StmtKind::Break:
             if (loopDepth_ == 0) {
@@ -183,7 +208,7 @@ void SemanticAnalyzer::analyzeStatement(const Stmt& statement) {
                 error("'continue' used outside a loop");
             }
             break;
-    }
+	}
 }
 
 void SemanticAnalyzer::analyzeFunction(const Function& function) {
